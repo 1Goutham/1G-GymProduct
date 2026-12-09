@@ -1,317 +1,373 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Sparkles, Wrench, ShieldCheck } from "lucide-react";
-import type { EquipmentCategory, Severity, Vendor } from "@/lib/types";
-import { Badge, Td, Th } from "@/components/ui/primitives";
-import { Ring } from "@/components/charts/charts";
-import { Sheet, Field } from "./sheet";
-import { autoScheduleService, createTicket, reportFault } from "@/app/actions";
+import { useUpdateEffect } from "react-haiku";
+import { Plus, Wrench } from "lucide-react";
+import { createEquipment, logService } from "@/app/actions";
 import { useToast } from "@/components/shell/shell";
-import { dateShort, inrShort } from "@/lib/format";
-import { cn } from "@/lib/cn";
+import { Badge, Td, Th } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableHeader, TableRow } from "@/components/ui/table";
+import { SimpleSelect } from "./sheet";
+import { NoRows, Pager, TableSearch, usePaged } from "./table-kit";
+import { dateShort } from "@/lib/format";
 
 export interface EqRow {
   id: string;
   tag: string;
   name: string;
-  category: EquipmentCategory;
-  brand: string;
-  model: string;
-  zone: string;
-  status: "operational" | "attention" | "down";
-  health: number;
-  risk14: number;
-  serviceDue: number;
-  usageHours: number;
-  lastService: string;
-  warrantyUntil: string;
-  inWarranty: boolean;
-  cost: number;
+  category: string;
+  zone: string | null;
+  brand: string | null;
   vendorId: string;
-  reason: string;
-  openFaults: number;
-  hasTicket: boolean;
+  vendor: string | null;
+  lastService: string | null;
+  nextService: string | null;
+  dueInDays: number | null;
+}
+export interface VendorOption {
+  id: string;
+  name: string;
 }
 
-const CATS: ("All" | EquipmentCategory)[] = ["All", "Cardio", "Strength", "Free weights", "Functional", "Facility"];
+const CATEGORIES = ["Cardio", "Strength", "Free weights", "Functional", "Facility"] as const;
+const NEW_VENDOR = "__new";
 
-function healthColor(h: number) {
-  return h < 40 ? "var(--bad)" : h < 65 ? "var(--warn)" : "var(--ok)";
+/* yyyy-mm-dd in gym-local time, and month arithmetic on it */
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+function plusMonths(iso: string, months: number) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return t.toISOString().slice(0, 10);
 }
 
-export function EquipmentBoard({ rows, vendors, openReport, focus }: { rows: EqRow[]; vendors: Vendor[]; openReport: boolean; focus?: string }) {
-  const [cat, setCat] = useState<(typeof CATS)[number]>("All");
-  const [sort, setSort] = useState<"risk" | "health" | "name">("risk");
-  const [report, setReport] = useState(openReport);
-  const [schedule, setSchedule] = useState<EqRow | null>(null);
-  const [pending, start] = useTransition();
-  const toast = useToast();
-  const router = useRouter();
+export function DueBadge({ days }: { days: number | null }) {
+  if (days == null) return <Badge tone="muted">Not set</Badge>;
+  if (days < 0) return <Badge tone="bad">Overdue {-days}d</Badge>;
+  if (days === 0) return <Badge tone="warn">Due today</Badge>;
+  if (days <= 7) return <Badge tone="warn">In {days} day{days > 1 ? "s" : ""}</Badge>;
+  return <Badge tone="ok">In {days} days</Badge>;
+}
 
-  useEffect(() => {
-    if (focus) {
-      const r = rows.find((x) => x.id === focus);
-      if (r) setSchedule(r);
-    }
-  }, [focus, rows]);
+type Filter = "all" | "due" | "overdue";
+
+export function EquipmentBoard({ rows, vendors, serviceFor }: { rows: EqRow[]; vendors: VendorOption[]; serviceFor?: string }) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const [servicing, setServicing] = useState<EqRow | null>(() => rows.find((r) => r.id === serviceFor) ?? null);
+  const [adding, setAdding] = useState(false);
 
   const list = useMemo(() => {
-    const f = cat === "All" ? rows : rows.filter((r) => r.category === cat);
-    return [...f].sort((a, b) => (sort === "risk" ? b.risk14 - a.risk14 : sort === "health" ? a.health - b.health : a.name.localeCompare(b.name)));
-  }, [rows, cat, sort]);
+    const sorted = [...rows].sort((a, b) => (a.dueInDays ?? 9999) - (b.dueInDays ?? 9999) || a.name.localeCompare(b.name));
+    if (filter === "overdue") return sorted.filter((r) => r.dueInDays != null && r.dueInDays < 0);
+    if (filter === "due") return sorted.filter((r) => r.dueInDays != null && r.dueInDays <= 7);
+    return sorted;
+  }, [rows, filter]);
+  const t = usePaged(list, (r) => `${r.name} ${r.tag} ${r.category} ${r.zone ?? ""} ${r.brand ?? ""} ${r.vendor ?? ""}`);
+  useUpdateEffect(() => t.setPage(1), [filter]);
 
-  /* report form */
-  const [eqId, setEqId] = useState(rows[0]?.id ?? "");
-  const [issue, setIssue] = useState("");
-  const [sev, setSev] = useState<Severity>("medium");
-  const [who, setWho] = useState("");
-  const [role, setRole] = useState<"member" | "trainer" | "staff">("staff");
-
-  /* schedule form */
-  const [vendorId, setVendorId] = useState("");
-  const [days, setDays] = useState(2);
-  const [type, setType] = useState<"preventive" | "breakdown" | "amc">("preventive");
-  useEffect(() => {
-    if (schedule) {
-      setVendorId(schedule.vendorId);
-      setType(schedule.status === "down" ? "breakdown" : "preventive");
-      setDays(schedule.status === "down" ? 0 : 2);
-    }
-  }, [schedule]);
+  const overdue = rows.filter((r) => r.dueInDays != null && r.dueInDays < 0).length;
+  const due = rows.filter((r) => r.dueInDays != null && r.dueInDays <= 7).length;
 
   return (
     <>
-      <div className="flex flex-col gap-3 px-5 pb-4 md:flex-row md:items-center md:justify-between md:px-6">
-        <div className="seg overflow-x-auto">
-          {CATS.map((c) => (
-            <button key={c} data-active={cat === c} onClick={() => setCat(c)}>
-              {c}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-col gap-3 px-4 pb-4 md:flex-row md:items-center md:justify-between md:px-6">
+        <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
+          <TabsList>
+            <TabsTrigger value="all">All · {rows.length}</TabsTrigger>
+            <TabsTrigger value="due">Due this week · {due}</TabsTrigger>
+            <TabsTrigger value="overdue">Overdue · {overdue}</TabsTrigger>
+          </TabsList>
+        </Tabs>
         <div className="flex items-center gap-2">
-          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="field !h-[30px] !w-auto !rounded-[9px] !py-0 !text-[12.5px]" aria-label="Sort">
-            <option value="risk">Sort: breakdown risk</option>
-            <option value="health">Sort: health</option>
-            <option value="name">Sort: name</option>
-          </select>
-          <button
-            className="btn btn-soft btn-sm"
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await autoScheduleService();
-                toast(r.count ? `Booked ${r.count} preventive visits` : "Nothing above 50% risk without a ticket", r.count ? "ok" : "warn");
-                router.refresh();
-              })
-            }
-          >
-            <Sparkles className="size-3.5" /> Auto-schedule
-          </button>
-          <button className="btn btn-ink btn-sm" onClick={() => setReport(true)}>
-            <Plus className="size-3.5" /> Report fault
-          </button>
+          <TableSearch value={t.q} onChange={t.setQ} placeholder="Search machine, tag, zone" />
+          <Button onClick={() => setAdding(true)}>
+            <Plus data-icon="inline-start" />
+            Add equipment
+          </Button>
         </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              <Th>Asset</Th>
-              <Th>Health</Th>
-              <Th>14-day risk</Th>
-              <Th>Service</Th>
-              <Th>Usage</Th>
-              <Th>Warranty</Th>
-              <Th className="text-right">Action</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((r) => (
-              <tr key={r.id} className={cn("transition-colors hover:bg-hover", focus === r.id && "bg-[color-mix(in_srgb,var(--s1)_7%,transparent)]")}>
+
+      <div className="border-t">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <Th>Machine</Th>
+              <Th>Category</Th>
+              <Th>Zone</Th>
+              <Th>Last service</Th>
+              <Th>Next service</Th>
+              <Th>Vendor</Th>
+              <Th className="text-right">
+                <span className="sr-only">Actions</span>
+              </Th>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {t.rows.map((r) => (
+              <TableRow key={r.id}>
                 <Td>
-                  <div className="flex items-center gap-3">
-                    <span className={cn("size-2 shrink-0 rounded-full", r.status === "down" ? "bg-bad" : r.status === "attention" ? "bg-warn" : "bg-ok")} title={r.status} />
-                    <div className="min-w-0">
-                      <div className="font-medium">
-                        {r.name} {r.openFaults > 0 && <Badge tone="warn" className="ml-1">{r.openFaults} report{r.openFaults > 1 ? "s" : ""}</Badge>}
-                      </div>
-                      <div className="text-[12px] text-muted">
-                        {r.tag} · {r.brand} {r.model}
-                      </div>
-                    </div>
+                  <div className="font-medium">{r.name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {r.tag}
+                    {r.brand ? ` · ${r.brand}` : ""}
                   </div>
                 </Td>
+                <Td className="text-muted-foreground">{r.category}</Td>
+                <Td className="text-muted-foreground">{r.zone ?? "—"}</Td>
+                <Td className="num text-muted-foreground">{r.lastService ? dateShort(r.lastService) : "—"}</Td>
                 <Td>
                   <div className="flex items-center gap-2">
-                    <Ring value={r.health} max={100} size={30} stroke={4} color={healthColor(r.health)} />
-                    <span className="num font-medium">{r.health}</span>
+                    <span className="num">{r.nextService ? dateShort(r.nextService) : "—"}</span>
+                    <DueBadge days={r.dueInDays} />
                   </div>
                 </Td>
-                <Td>
-                  {r.status === "down" ? (
-                    <Badge tone="bad" dot>
-                      Down
-                    </Badge>
-                  ) : (
-                    <div>
-                      <span className={cn("num font-medium", r.risk14 >= 0.7 ? "text-bad" : r.risk14 >= 0.5 ? "text-warn" : "text-fg")}>{Math.round(r.risk14 * 100)}%</span>
-                      <div className="max-w-[220px] truncate text-[11.5px] text-muted" title={r.reason}>
-                        {r.reason}
-                      </div>
-                    </div>
-                  )}
-                </Td>
-                <Td className={cn("text-[13px]", r.serviceDue < 0 ? "text-bad" : r.serviceDue < 100 ? "text-warn" : "text-fg-2")}>{r.serviceDue < 0 ? `${-r.serviceDue}h overdue` : `in ${r.serviceDue}h`}</Td>
-                <Td className="num text-fg-2">{r.usageHours.toLocaleString("en-IN")}h</Td>
-                <Td>{r.inWarranty ? <span className="inline-flex items-center gap-1 text-[12.5px] text-ok"><ShieldCheck className="size-3.5" /> {dateShort(r.warrantyUntil)}</span> : <span className="text-[12.5px] text-muted">Expired</span>}</Td>
+                <Td className="text-muted-foreground">{r.vendor ?? "—"}</Td>
                 <Td className="text-right">
-                  {r.hasTicket ? (
-                    <Badge tone="info">Ticket open</Badge>
-                  ) : (
-                    <button className="btn btn-soft btn-sm" onClick={() => setSchedule(r)}>
-                      <Wrench className="size-3.5" /> Service
-                    </button>
-                  )}
+                  <Button size="sm" variant={r.dueInDays != null && r.dueInDays <= 7 ? "default" : "outline"} onClick={() => setServicing(r)}>
+                    <Wrench data-icon="inline-start" />
+                    Service
+                  </Button>
                 </Td>
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
+        {t.total === 0 && <NoRows q={t.q}>{filter === "all" ? "No equipment yet — add your first machine." : "Nothing due. Nice."}</NoRows>}
       </div>
+      <Pager page={t.page} pages={t.pages} total={t.total} shown={t.rows.length} noun="machines" onPage={t.setPage} />
 
-      <Sheet open={report} onClose={() => setReport(false)} title="Report a fault" subtitle="Goes straight to the service queue. High severity takes the machine out of use.">
-        <form
-          className="grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start(async () => {
-              try {
-                const r = await reportFault({ equipmentId: eqId, issue, severity: sev, reportedBy: who || "Front desk", role });
-                toast(`Fault logged on ${r.name}`);
-                setReport(false);
-                setIssue("");
-                router.refresh();
-              } catch {
-                toast("Describe the issue in a few words", "warn");
-              }
-            });
-          }}
-        >
-          <Field label="Machine">
-            <select className="field" value={eqId} onChange={(e) => setEqId(e.target.value)}>
-              {CATS.slice(1).map((c) => (
-                <optgroup key={c} label={c}>
-                  {rows
-                    .filter((r) => r.category === c)
-                    .map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} ({r.tag})
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-            </select>
-          </Field>
-          <Field label="What's wrong?">
-            <textarea className="field" rows={3} required minLength={4} value={issue} onChange={(e) => setIssue(e.target.value)} placeholder="e.g. Belt slipping above 10 km/h" />
-          </Field>
-          <Field label="Severity">
-            <div className="seg w-full">
-              {(["low", "medium", "high"] as const).map((s) => (
-                <button type="button" key={s} data-active={sev === s} onClick={() => setSev(s)} className="flex-1 justify-center capitalize">
-                  {s}
-                </button>
-              ))}
-            </div>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Reported by">
-              <input className="field" value={who} onChange={(e) => setWho(e.target.value)} placeholder="Name" />
-            </Field>
-            <Field label="Role">
-              <select className="field" value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
-                <option value="staff">Staff</option>
-                <option value="trainer">Trainer</option>
-                <option value="member">Member</option>
-              </select>
-            </Field>
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button type="button" className="btn btn-soft" onClick={() => setReport(false)}>
-              Cancel
-            </button>
-            <button className="btn btn-ink" disabled={pending}>
-              {pending ? "Logging…" : "Log fault"}
-            </button>
-          </div>
-        </form>
-      </Sheet>
-
-      <Sheet open={!!schedule} onClose={() => setSchedule(null)} title={schedule ? `Service ${schedule.name}` : ""} subtitle={schedule?.reason}>
-        {schedule && (
-          <form
-            className="grid gap-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              start(async () => {
-                await createTicket({ equipmentId: schedule.id, type, vendorId, inDays: days });
-                toast(`Ticket raised with ${vendors.find((v) => v.id === vendorId)?.name}`);
-                setSchedule(null);
-                router.refresh();
-              });
-            }}
-          >
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-surface-3 py-2.5">
-                <div className="num text-[16px] font-semibold" style={{ color: healthColor(schedule.health) }}>
-                  {schedule.health}
-                </div>
-                <div className="text-[11px] text-muted">health</div>
-              </div>
-              <div className="rounded-xl bg-surface-3 py-2.5">
-                <div className="num text-[16px] font-semibold text-fg">{Math.round(schedule.risk14 * 100)}%</div>
-                <div className="text-[11px] text-muted">14-day risk</div>
-              </div>
-              <div className="rounded-xl bg-surface-3 py-2.5">
-                <div className="num text-[16px] font-semibold text-fg">{inrShort(schedule.cost)}</div>
-                <div className="text-[11px] text-muted">asset value</div>
-              </div>
-            </div>
-            <Field label="Type">
-              <div className="seg w-full">
-                {(["preventive", "breakdown", "amc"] as const).map((t) => (
-                  <button type="button" key={t} data-active={type === t} onClick={() => setType(t)} className="flex-1 justify-center capitalize">
-                    {t === "amc" ? "AMC" : t}
-                  </button>
-                ))}
-              </div>
-            </Field>
-            <Field label="Vendor">
-              <select className="field" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
-                {vendors.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} — {v.category} · ★{v.rating}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={`Visit in ${days === 0 ? "today" : `${days} day${days > 1 ? "s" : ""}`}`}>
-              <input type="range" min={0} max={14} value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-full accent-[var(--s1)]" />
-            </Field>
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" className="btn btn-soft" onClick={() => setSchedule(null)}>
-                Cancel
-              </button>
-              <button className="btn btn-ink" disabled={pending}>
-                {pending ? "Sending…" : "Raise ticket"}
-              </button>
-            </div>
-          </form>
-        )}
-      </Sheet>
+      <ServiceDialog row={servicing} vendors={vendors} onClose={() => setServicing(null)} />
+      <AddEquipmentDialog open={adding} onClose={() => setAdding(false)} />
     </>
+  );
+}
+
+/* ── Service form ────────────────────────────────────────────────────────── */
+
+function ServiceDialog({ row, vendors, onClose }: { row: EqRow | null; vendors: VendorOption[]; onClose: () => void }) {
+  return (
+    <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Log a service</DialogTitle>
+          <DialogDescription>{row ? `${row.name} · ${row.tag}` : ""}</DialogDescription>
+        </DialogHeader>
+        {row && <ServiceForm key={row.id} row={row} vendors={vendors} onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ServiceForm({ row, vendors, onDone }: { row: EqRow; vendors: VendorOption[]; onDone: () => void }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [servicedOn, setServicedOn] = useState(today);
+  const [amount, setAmount] = useState("");
+  const [vendorId, setVendorId] = useState(row.vendorId || (vendors[0]?.id ?? NEW_VENDOR));
+  const [vendorName, setVendorName] = useState("");
+  const [nextOn, setNextOn] = useState(() => plusMonths(today(), 3));
+  const [notes, setNotes] = useState("");
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    start(async () => {
+      const r = await logService({
+        equipmentId: row.id,
+        amount: amount === "" ? Number.NaN : Number(amount),
+        vendorId: vendorId === NEW_VENDOR ? undefined : vendorId,
+        vendorName: vendorId === NEW_VENDOR ? vendorName : undefined,
+        servicedOn,
+        nextServiceOn: nextOn,
+        notes,
+      });
+      if (!r.ok) return setError(r.error);
+      toast(`${r.equipment} serviced · next on ${r.next ? dateShort(r.next) : nextOn}`);
+      router.refresh();
+      onDone();
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <FieldGroup>
+        <div className="grid grid-cols-2 gap-4">
+          <Field>
+            <FieldLabel htmlFor="svc-date">Service date</FieldLabel>
+            <Input id="svc-date" type="date" value={servicedOn} max={today()} onChange={(e) => setServicedOn(e.target.value)} required />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="svc-amount">Service amount</FieldLabel>
+            <InputGroup>
+              <InputGroupAddon>
+                <InputGroupText>₹</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput id="svc-amount" type="number" inputMode="decimal" min={0} step="1" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            </InputGroup>
+          </Field>
+        </div>
+        <Field>
+          <FieldLabel htmlFor="svc-vendor">Service vendor</FieldLabel>
+          <SimpleSelect
+            id="svc-vendor"
+            value={vendorId}
+            onValueChange={setVendorId}
+            groups={[
+              { label: "Vendors", options: vendors.map((v) => ({ value: v.id, label: v.name })) },
+              { label: "Other", options: [{ value: NEW_VENDOR, label: "New vendor…" }] },
+            ]}
+          />
+          {vendorId === NEW_VENDOR && <Input aria-label="New vendor name" placeholder="Vendor name" value={vendorName} onChange={(e) => setVendorName(e.target.value)} required autoFocus />}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="svc-next">Next service date</FieldLabel>
+          <Input id="svc-next" type="date" value={nextOn} min={plusMonths(servicedOn, 0)} onChange={(e) => setNextOn(e.target.value)} required />
+          <div className="flex flex-wrap gap-1.5">
+            {[1, 3, 6, 12].map((m) => {
+              const d = plusMonths(servicedOn, m);
+              return (
+                <Button key={m} type="button" size="xs" variant={nextOn === d ? "secondary" : "outline"} onClick={() => setNextOn(d)}>
+                  {m === 12 ? "1 year" : `${m} month${m > 1 ? "s" : ""}`}
+                </Button>
+              );
+            })}
+          </div>
+          <FieldDescription>You&apos;ll get a reminder in the app when this date is near.</FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="svc-notes">Notes (optional)</FieldLabel>
+          <Textarea id="svc-notes" rows={2} placeholder="What was done" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={400} />
+        </Field>
+      </FieldGroup>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={pending}>
+          {pending && <Spinner data-icon="inline-start" />}
+          Save service
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/* ── Add equipment ───────────────────────────────────────────────────────── */
+
+function AddEquipmentDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add equipment</DialogTitle>
+          <DialogDescription>A tag is generated from the name.</DialogDescription>
+        </DialogHeader>
+        {open && <AddForm onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AddForm({ onDone }: { onDone: () => void }) {
+  const toast = useToast();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Strength");
+  const [zone, setZone] = useState("");
+  const [brand, setBrand] = useState("");
+  const [purchasedOn, setPurchasedOn] = useState(today);
+  const [cost, setCost] = useState("");
+  const [nextOn, setNextOn] = useState(() => plusMonths(today(), 3));
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    start(async () => {
+      const r = await createEquipment({ name, category, zone, brand, purchasedOn, cost: cost === "" ? undefined : Number(cost), nextServiceOn: nextOn });
+      if (!r.ok) return setError(r.error);
+      toast(`${r.name} added (${r.tag})`);
+      router.refresh();
+      onDone();
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="eq-name">Name</FieldLabel>
+          <Input id="eq-name" placeholder="e.g. Treadmill 7" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+        </Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field>
+            <FieldLabel htmlFor="eq-cat">Category</FieldLabel>
+            <SimpleSelect id="eq-cat" value={category} onValueChange={(v) => setCategory(v as typeof category)} options={CATEGORIES.map((c) => ({ value: c, label: c }))} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="eq-zone">Zone (optional)</FieldLabel>
+            <Input id="eq-zone" placeholder="Cardio deck" value={zone} onChange={(e) => setZone(e.target.value)} maxLength={30} />
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <Field>
+            <FieldLabel htmlFor="eq-brand">Brand (optional)</FieldLabel>
+            <Input id="eq-brand" value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={80} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="eq-cost">Cost (optional)</FieldLabel>
+            <InputGroup>
+              <InputGroupAddon>
+                <InputGroupText>₹</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput id="eq-cost" type="number" inputMode="decimal" min={0} value={cost} onChange={(e) => setCost(e.target.value)} />
+            </InputGroup>
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <Field>
+            <FieldLabel htmlFor="eq-bought">Purchase date</FieldLabel>
+            <Input id="eq-bought" type="date" value={purchasedOn} max={today()} onChange={(e) => setPurchasedOn(e.target.value)} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="eq-next">First service</FieldLabel>
+            <Input id="eq-next" type="date" value={nextOn} onChange={(e) => setNextOn(e.target.value)} required />
+          </Field>
+        </div>
+      </FieldGroup>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={pending}>
+          {pending && <Spinner data-icon="inline-start" />}
+          Add equipment
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

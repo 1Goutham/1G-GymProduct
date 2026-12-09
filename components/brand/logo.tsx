@@ -1,8 +1,23 @@
-/* AATHLYTX brand marks, drawn as vectors so they stay crisp at any size.
- * The mark inherits `currentColor` (ink in light, white in dark); the lime
- * stride is fixed brand colour. */
+import Image from "next/image";
+import { cn } from "@/lib/utils";
 
-export const BRAND_LIME = "#9be22d";
+/* Two brands live here:
+ *  - the gym's own logo (Man of Steel), used wherever staff see "who we are";
+ *  - the AATHLYTX product marks, drawn as vectors, used as the small "powered by".
+ * The AATHLYTX mark inherits `currentColor`; its stride takes the gym's gold. */
+
+export const BRAND_GOLD = "#d8ad51";
+export const GYM = { name: "Man of Steel", branch: "Coimbatore" } as const;
+
+/** The flexing-figure emblem cut from the gym logo, on its own black tile. */
+export function GymEmblem({ size = 32, className }: { size?: number; className?: string }) {
+  return <Image src="/brand/emblem.png" alt="" width={size} height={size} className={cn("shrink-0 rounded-md bg-black object-cover", className)} priority />;
+}
+
+/** The full Man of Steel logo (figure, wordmark and barbell). */
+export function GymLogo({ width = 480, className }: { width?: number; className?: string }) {
+  return <Image src="/brand/man-of-steel.jpg" alt="Man of Steel" width={width} height={Math.round((width * 9) / 16)} className={cn("h-auto rounded-lg bg-black", className)} priority />;
+}
 
 const MARK = "M0 82 L41 5.5 Q50.5 -5 60 5.5 L102 82 H80.5 L57 27 L23 82 Z";
 const STRIDE = "M40.5 82 L55 56.5 Q56.5 54 59.2 54 H77.5 L63.2 79.5 Q61.7 82 59 82 Z";
@@ -11,7 +26,7 @@ export function Mark({ size = 28, className, title }: { size?: number; className
   return (
     <svg viewBox="-2 -4 106 90" width={size} height={(size * 90) / 106} className={className} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
       <path d={MARK} fill="currentColor" />
-      <path d={STRIDE} fill={BRAND_LIME} />
+      <path d={STRIDE} fill={BRAND_GOLD} />
     </svg>
   );
 }
@@ -48,7 +63,7 @@ export function Wordmark({ height = 12, className }: { height?: number; classNam
 
 export function Lockup({ markSize = 26, wordHeight = 11, className }: { markSize?: number; wordHeight?: number; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 text-fg ${className ?? ""}`}>
+    <span className={`inline-flex items-center gap-2.5 text-foreground ${className ?? ""}`}>
       <Mark size={markSize} />
       <Wordmark height={wordHeight} />
     </span>

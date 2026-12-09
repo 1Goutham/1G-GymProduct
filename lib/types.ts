@@ -50,6 +50,7 @@ export interface Trainer {
   id: string;
   biometricId: string;
   name: string;
+  phone: string | null;
   role: string;
   specialties: string[];
   rating: number;
@@ -62,6 +63,8 @@ export interface Trainer {
   onFloor: boolean;
   lastPunch: string | null;
   onLeave: boolean;
+  /** relayed through this app's /api/trainers/:id/photo */
+  photoUrl: string | null;
 }
 
 export interface Zone {
@@ -103,7 +106,7 @@ export interface Device {
   lastHeartbeat: string;
   templates: number;
   firmware: string;
-  source: "simulator" | "adms" | "webhook";
+  source: "simulator" | "adms" | "webhook" | "manual";
 }
 
 export type EquipmentCategory = "Cardio" | "Strength" | "Free weights" | "Functional" | "Facility";

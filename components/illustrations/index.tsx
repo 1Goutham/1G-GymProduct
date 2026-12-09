@@ -1,12 +1,12 @@
-/* Minimal line illustrations. One stroke weight, soft fills, a single lime
+/* Minimal line illustrations. One stroke weight, soft fills, a single gold
  * accent. Drawn on a 160×120 grid so they sit together like a set. */
 
 type P = { className?: string; size?: number };
 
 const S = {
-  stroke: "var(--fg)",
-  soft: "var(--surface-3)",
-  mid: "var(--line-strong)",
+  stroke: "var(--foreground)",
+  soft: "var(--muted)",
+  mid: "var(--input)",
   accent: "var(--brand)",
   blue: "var(--s1)",
 };
@@ -23,13 +23,13 @@ function Frame({ children, className, size = 160 }: P & { children: React.ReactN
 export function DumbbellArt(p: P) {
   return (
     <Frame {...p}>
-      <g className="float">
+      <g className="">
         <rect x="30" y="44" width="14" height="40" rx="5" fill={S.soft} stroke={S.stroke} strokeWidth="2" />
         <rect x="44" y="50" width="10" height="28" rx="4" fill={S.accent} stroke={S.stroke} strokeWidth="2" />
         <rect x="116" y="44" width="14" height="40" rx="5" fill={S.soft} stroke={S.stroke} strokeWidth="2" />
         <rect x="106" y="50" width="10" height="28" rx="4" fill={S.accent} stroke={S.stroke} strokeWidth="2" />
         <path d="M54 64h52" stroke={S.stroke} strokeWidth="5" />
-        <path d="M66 60v8M74 60v8M86 60v8M94 60v8" stroke="var(--surface)" strokeWidth="1.5" />
+        <path d="M66 60v8M74 60v8M86 60v8M94 60v8" stroke="var(--card)" strokeWidth="1.5" />
       </g>
       <path d="M22 30l4 4M26 30l-4 4M136 22h6M139 19v6" stroke={S.mid} strokeWidth="2" />
     </Frame>
@@ -43,7 +43,7 @@ export function TreadmillArt(p: P) {
       <rect x="26" y="84" width="104" height="12" rx="6" fill={S.soft} stroke={S.stroke} strokeWidth="2" />
       <path d="M38 90h80" stroke={S.mid} strokeWidth="2" strokeDasharray="4 5" />
       <path d="M112 84 L122 36" stroke={S.stroke} strokeWidth="2.5" />
-      <rect x="108" y="22" width="34" height="18" rx="5" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
+      <rect x="108" y="22" width="34" height="18" rx="5" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
       <path d="M114 31h8" stroke={S.blue} strokeWidth="2.5" />
       <circle cx="134" cy="31" r="2.5" fill={S.accent} stroke={S.stroke} strokeWidth="1.5" />
       <path d="M104 46 L84 50" stroke={S.stroke} strokeWidth="2" />
@@ -55,7 +55,7 @@ export function TreadmillArt(p: P) {
 export function FingerprintArt(p: P) {
   return (
     <Frame {...p}>
-      <rect x="48" y="14" width="64" height="88" rx="14" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
+      <rect x="48" y="14" width="64" height="88" rx="14" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
       <rect x="56" y="22" width="48" height="40" rx="8" fill={S.soft} />
       <g stroke={S.stroke} strokeWidth="1.6">
         <path d="M70 52c0-8 4.5-14 10-14s10 6 10 14" />
@@ -76,7 +76,7 @@ export function WrenchArt(p: P) {
     <Frame {...p}>
       <circle cx="80" cy="58" r="34" fill={S.soft} />
       <g transform="rotate(-38 80 58)">
-        <rect x="74" y="34" width="12" height="62" rx="6" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
+        <rect x="74" y="34" width="12" height="62" rx="6" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
         <path d="M66 26a14 14 0 1 0 28 0l-6 4h-16z" fill={S.accent} stroke={S.stroke} strokeWidth="2" />
         <circle cx="80" cy="86" r="3" stroke={S.stroke} strokeWidth="2" />
       </g>
@@ -92,9 +92,9 @@ export function CartArt(p: P) {
       <rect x="54" y="30" width="22" height="20" rx="4" fill={S.soft} stroke={S.stroke} strokeWidth="2" />
       <rect x="80" y="22" width="26" height="28" rx="4" fill={S.accent} stroke={S.stroke} strokeWidth="2" />
       <path d="M88 30h10" stroke="var(--brand-ink)" strokeWidth="2" />
-      <rect x="62" y="54" width="44" height="20" rx="4" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
-      <circle cx="58" cy="94" r="7" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
-      <circle cx="104" cy="94" r="7" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
+      <rect x="62" y="54" width="44" height="20" rx="4" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
+      <circle cx="58" cy="94" r="7" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
+      <circle cx="104" cy="94" r="7" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
     </Frame>
   );
 }
@@ -120,10 +120,10 @@ export function CoachArt(p: P) {
   return (
     <Frame {...p}>
       <circle cx="80" cy="34" r="14" fill={S.soft} stroke={S.stroke} strokeWidth="2" />
-      <path d="M52 100c0-22 12-38 28-38s28 16 28 38" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
+      <path d="M52 100c0-22 12-38 28-38s28 16 28 38" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
       <path d="M80 62v18" stroke={S.stroke} strokeWidth="2" />
       <circle cx="80" cy="84" r="5" fill={S.accent} stroke={S.stroke} strokeWidth="2" />
-      <rect x="112" y="40" width="30" height="38" rx="5" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
+      <rect x="112" y="40" width="30" height="38" rx="5" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
       <path d="M119 50h16M119 58h10M119 66h14" stroke={S.mid} strokeWidth="2" />
       <path d="M118 50l2 2 4-4" stroke={S.blue} strokeWidth="2" />
       <path d="M26 46h12M32 40v12" stroke={S.mid} strokeWidth="2" />
@@ -136,7 +136,7 @@ export function SparkArt(p: P) {
     <Frame {...p}>
       <circle cx="80" cy="58" r="36" fill={S.soft} />
       <path d="M80 26 C84 50 90 54 112 58 C90 62 84 66 80 90 C76 66 70 62 48 58 C70 54 76 50 80 26Z" fill={S.accent} stroke={S.stroke} strokeWidth="2" />
-      <path d="M120 24 C121 30 123 32 128 33 C123 34 121 36 120 42 C119 36 117 34 112 33 C117 32 119 30 120 24Z" fill="var(--surface)" stroke={S.stroke} strokeWidth="1.6" />
+      <path d="M120 24 C121 30 123 32 128 33 C123 34 121 36 120 42 C119 36 117 34 112 33 C117 32 119 30 120 24Z" fill="var(--card)" stroke={S.stroke} strokeWidth="1.6" />
       <path d="M36 80 C37 84 38 85 42 86 C38 87 37 88 36 92 C35 88 34 87 30 86 C34 85 35 84 36 80Z" fill={S.blue} />
     </Frame>
   );
@@ -145,7 +145,7 @@ export function SparkArt(p: P) {
 export function EmptyArt(p: P) {
   return (
     <Frame {...p}>
-      <rect x="44" y="26" width="72" height="62" rx="12" fill="var(--surface)" stroke={S.stroke} strokeWidth="2" />
+      <rect x="44" y="26" width="72" height="62" rx="12" fill="var(--card)" stroke={S.stroke} strokeWidth="2" />
       <path d="M58 46h44M58 58h30M58 70h36" stroke={S.mid} strokeWidth="2.2" />
       <circle cx="112" cy="84" r="14" fill={S.accent} stroke={S.stroke} strokeWidth="2" />
       <path d="M106 84l4 4 8-8" stroke="var(--brand-ink)" strokeWidth="2.2" />
@@ -154,7 +154,7 @@ export function EmptyArt(p: P) {
 }
 
 /* Hero: a product render of the entrance terminal — the device that makes the
- * whole system live. Graphite body, glass screen, a lime face-scan ring, and two
+ * whole system live. Graphite body, glass screen, a gold face-scan ring, and two
  * frosted cards carrying the real numbers. Lit like a product shot, in both themes. */
 export function HeroArt({ className, inside = 0, entries = 0 }: { className?: string; inside?: number; entries?: number }) {
   return (
@@ -176,9 +176,9 @@ export function HeroArt({ className, inside = 0, entries = 0 }: { className?: st
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0.18" />
         </linearGradient>
         <linearGradient id="hero-screen" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#101a10" />
-          <stop offset="60%" stopColor="#060807" />
-          <stop offset="100%" stopColor="#020302" />
+          <stop offset="0%" stopColor="#17130b" />
+          <stop offset="60%" stopColor="#080705" />
+          <stop offset="100%" stopColor="#030302" />
         </linearGradient>
         <linearGradient id="hero-sheen" x1="0" y1="0" x2="1" y2="0.6">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="0.16" />
@@ -233,8 +233,8 @@ export function HeroArt({ className, inside = 0, entries = 0 }: { className?: st
           <animateTransform attributeName="transform" type="rotate" from="-90 280 122" to="270 280 122" dur="6s" repeatCount="indefinite" />
         </circle>
         {/* minimal face glyph */}
-        <circle cx="280" cy="114" r="10" stroke="#e9f9dc" strokeOpacity="0.85" strokeWidth="1.6" />
-        <path d="M262 142 c4 -12 32 -12 36 0" stroke="#e9f9dc" strokeOpacity="0.85" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="280" cy="114" r="10" stroke="#f8f6f0" strokeOpacity="0.85" strokeWidth="1.6" />
+        <path d="M262 142 c4 -12 32 -12 36 0" stroke="#f8f6f0" strokeOpacity="0.85" strokeWidth="1.6" strokeLinecap="round" />
         {/* corner brackets */}
         <g stroke="var(--brand)" strokeWidth="1.6" strokeLinecap="round" opacity="0.8">
           <path d="M250 96 v-6 h6" />
@@ -248,8 +248,8 @@ export function HeroArt({ className, inside = 0, entries = 0 }: { className?: st
         </rect>
         {/* verified pill */}
         <rect x="244" y="176" width="72" height="22" rx="11" fill="var(--brand)" />
-        <path d="M256 187 l3.5 3.5 l6.5 -7" stroke="#0b1600" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <text x="292" y="191" textAnchor="middle" fill="#0b1600" style={{ fontSize: 10, fontWeight: 600, letterSpacing: "-0.01em" }}>
+        <path d="M256 187 l3.5 3.5 l6.5 -7" stroke="#111111" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <text x="292" y="191" textAnchor="middle" fill="#111111" style={{ fontSize: 10, fontWeight: 600, letterSpacing: "-0.01em" }}>
           Verified
         </text>
         <rect x="256" y="206" width="48" height="3" rx="1.5" fill="#ffffff" opacity="0.18" />
@@ -259,21 +259,21 @@ export function HeroArt({ className, inside = 0, entries = 0 }: { className?: st
       <rect x="208" y="34" width="144" height="222" rx="28" fill="url(#hero-sheen)" opacity="0.6" />
 
       {/* frosted card — live count */}
-      <g filter="url(#hero-card)" className="float">
-        <rect x="40" y="96" width="150" height="86" rx="18" fill="var(--surface)" fillOpacity="0.86" />
-        <rect x="40.5" y="96.5" width="149" height="85" rx="17.5" stroke="var(--line-strong)" />
+      <g filter="url(#hero-card)" className="">
+        <rect x="40" y="96" width="150" height="86" rx="18" fill="var(--card)" fillOpacity="0.86" />
+        <rect x="40.5" y="96.5" width="149" height="85" rx="17.5" stroke="var(--input)" />
         <circle cx="60" cy="118" r="3.5" fill="var(--brand)" />
         <circle cx="60" cy="118" r="7" fill="var(--brand)" opacity="0.25">
           <animate attributeName="r" values="4;9;4" dur="2.4s" repeatCount="indefinite" />
           <animate attributeName="opacity" values="0.35;0;0.35" dur="2.4s" repeatCount="indefinite" />
         </circle>
-        <text x="72" y="122" fill="var(--muted)" style={{ fontSize: 11, fontWeight: 500 }}>
+        <text x="72" y="122" fill="var(--muted-foreground)" style={{ fontSize: 11, fontWeight: 500 }}>
           Live now
         </text>
-        <text x="56" y="160" fill="var(--fg)" style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-0.04em", fontVariantNumeric: "tabular-nums" }}>
+        <text x="56" y="160" fill="var(--foreground)" style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-0.04em", fontVariantNumeric: "tabular-nums" }}>
           {inside}
         </text>
-        <text x={56 + String(inside).length * 19 + 6} y="160" fill="var(--muted)" style={{ fontSize: 11 }}>
+        <text x={56 + String(inside).length * 19 + 6} y="160" fill="var(--muted-foreground)" style={{ fontSize: 11 }}>
           inside
         </text>
         {[10, 16, 13, 22, 18, 26].map((h, i) => (
@@ -282,13 +282,13 @@ export function HeroArt({ className, inside = 0, entries = 0 }: { className?: st
       </g>
 
       {/* frosted card — check-ins */}
-      <g filter="url(#hero-card)" className="float" style={{ animationDelay: "-2.5s" }}>
-        <rect x="376" y="176" width="124" height="62" rx="16" fill="var(--surface)" fillOpacity="0.86" />
-        <rect x="376.5" y="176.5" width="123" height="61" rx="15.5" stroke="var(--line-strong)" />
-        <text x="392" y="198" fill="var(--muted)" style={{ fontSize: 10.5, fontWeight: 500 }}>
+      <g filter="url(#hero-card)" className="" style={{ animationDelay: "-2.5s" }}>
+        <rect x="376" y="176" width="124" height="62" rx="16" fill="var(--card)" fillOpacity="0.86" />
+        <rect x="376.5" y="176.5" width="123" height="61" rx="15.5" stroke="var(--input)" />
+        <text x="392" y="198" fill="var(--muted-foreground)" style={{ fontSize: 10.5, fontWeight: 500 }}>
           Check-ins today
         </text>
-        <text x="392" y="224" fill="var(--fg)" style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>
+        <text x="392" y="224" fill="var(--foreground)" style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>
           {entries.toLocaleString("en-IN")}
         </text>
         <path d="M452 224 C460 222 462 212 470 214 S480 204 488 202" stroke="var(--s1)" strokeWidth="2" strokeLinecap="round" />

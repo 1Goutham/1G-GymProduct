@@ -1,71 +1,58 @@
-import { Users, UserPlus, CalendarClock, TriangleAlert } from "lucide-react";
-import { advance } from "@/lib/store";
-import { memberStats } from "@/lib/derive";
-import { PLANS } from "@/lib/data/seed";
+import { Users, UserCheck, CalendarClock, UserX } from "lucide-react";
+import { getMemberStats, getMembers, getPlans, getTrainers, relayPhoto, salePlans } from "@/lib/data";
 import { Card, PageHeader, Stat } from "@/components/ui/primitives";
 import { MembersTable, type MemberRow } from "@/components/modules/members-table";
-import { ShareBar } from "@/components/charts/charts";
+import { AddMember } from "@/components/modules/add-member";
 import { DumbbellArt } from "@/components/illustrations";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Members" };
 
-export default async function MembersPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
-  const { filter = "all" } = await searchParams;
-  const now = Date.now();
-  const s = advance(now);
-  const ms = memberStats(now);
-  const inside = s.live.inside;
+const FILTERS = new Set(["all", "active", "expiring", "expired"]); // same ids as the tabs in members-table
+const PAGE_SIZE = 10; // every table pages by ten
 
-  let list = s.members;
-  if (filter === "risk") list = list.filter((m) => m.status !== "expired" && m.churnRisk >= 0.6).sort((a, b) => b.churnRisk - a.churnRisk);
-  else if (filter === "expiring") list = list.filter((m) => m.status === "expiring").sort((a, b) => +new Date(a.expires) - +new Date(b.expires));
-  else if (filter === "expired") list = list.filter((m) => m.status === "expired").sort((a, b) => +new Date(b.expires) - +new Date(a.expires));
-  else if (filter === "inside") list = list.filter((m) => inside.has(m.id));
-  else list = [...list].sort((a, b) => +new Date(b.lastVisit ?? 0) - +new Date(a.lastVisit ?? 0));
+export default async function MembersPage({ searchParams }: { searchParams: Promise<{ filter?: string; q?: string; page?: string }> }) {
+  const sp = await searchParams;
+  const filter = sp.filter && FILTERS.has(sp.filter) ? sp.filter : "all";
+  const q = (sp.q ?? "").slice(0, 80);
+  const page = Math.max(1, Math.floor(Number(sp.page) || 1));
+  const [ms, list, plans, trainers] = await Promise.all([getMemberStats(), getMembers({ filter, q: q || undefined, page, size: PAGE_SIZE }), getPlans(), getTrainers()]);
 
-  const rows: MemberRow[] = list.map((m) => ({
-    id: m.id,
+  const rows: MemberRow[] = list.items.map((m) => ({
+    id: String(m.id),
+    code: m.code,
     name: m.name,
     phone: m.phone,
-    plan: PLANS.find((p) => p.id === m.plan)!.name,
+    plan: m.plan,
     status: m.status,
     expires: m.expires,
-    visits30: m.visits30,
-    lastVisit: m.lastVisit,
-    churnRisk: m.churnRisk,
     balanceDue: m.balanceDue,
-    trainer: m.trainerId ? s.trainers.find((t) => t.id === m.trainerId)!.name.split(" ")[0] : null,
-    goal: m.goal,
-    inside: inside.has(m.id),
+    trainer: m.trainer,
+    photoUrl: relayPhoto(m.photoUrl),
   }));
-
-  const PLAN_COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--faint)"];
 
   return (
     <>
-      <PageHeader eyebrow="Operate" title="Members" subtitle="Every member, their habits and their risk of leaving — scored nightly from biometric attendance." art={<DumbbellArt size={112} />} />
+      <PageHeader
+        eyebrow="People"
+        title="Members"
+        subtitle="Everyone who trains here — their plan, trainer and when it runs out."
+        art={<DumbbellArt size={112} />}
+        actions={
+          <AddMember
+            plans={salePlans(plans)}
+            trainers={trainers.map((t) => ({ id: t.id, name: t.name }))}
+          />
+        }
+      />
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Active members" value={ms.active.toLocaleString("en-IN")} hint={`${ms.total.toLocaleString("en-IN")} on record`} icon={<Users className="size-4" />} />
-        <Stat label="Joined · 30 days" value={`+${ms.newThisMonth.length}`} hint={`avg ${ms.avgVisits.toFixed(1)} visits / month`} icon={<UserPlus className="size-4" />} />
-        <Stat label="Renewals due" value={ms.expiring.length} hint="next 10 days" icon={<CalendarClock className="size-4" />} />
-        <Stat label="At churn risk" value={ms.atRisk.length} hint={`${ms.expired.length} already lapsed`} icon={<TriangleAlert className="size-4" />} tone="warn" />
-      </div>
-      <div className="mb-5 grid gap-5 lg:grid-cols-2">
-        <Card title="Plan mix" subtitle="Active members by plan">
-          <ShareBar parts={ms.planMix.map((p, i) => ({ label: p.name, value: p.count, color: PLAN_COLORS[i] }))} />
-        </Card>
-        <Card title="How churn is scored" subtitle="Explainable, not a black box">
-          <ul className="grid gap-2 text-[13px] leading-relaxed text-fg-2">
-            <li>• Visit frequency over the last 30 days (biometric check-ins)</li>
-            <li>• Days since last visit — a 10-day gap raises risk sharply</li>
-            <li>• Plan length and days to expiry</li>
-            <li>• Above 60 → trainer check-in; above 75 → owner call + offer</li>
-          </ul>
-        </Card>
+        <Stat label="Total members" value={ms.total.toLocaleString("en-IN")} hint={`+${ms.newThisMonth} in the last 30 days`} icon={<Users className="size-4" />} />
+        <Stat label="Active" value={ms.active.toLocaleString("en-IN")} hint="with a running plan" icon={<UserCheck className="size-4" />} />
+        <Stat label="Renewals due" value={ms.expiring} hint="next 10 days" icon={<CalendarClock className="size-4" />} tone={ms.expiring ? "warn" : undefined} />
+        <Stat label="Expired" value={ms.expired} hint="plan has run out" icon={<UserX className="size-4" />} />
       </div>
       <Card pad={false} className="pt-5 md:pt-6">
-        <MembersTable rows={rows} filter={filter} now={now} />
+        <MembersTable key={filter} data={{ rows, total: list.total, page, size: PAGE_SIZE }} filter={filter} q={q} />
       </Card>
     </>
   );

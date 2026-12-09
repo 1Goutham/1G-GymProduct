@@ -7,9 +7,13 @@ import { Avatar, Badge, Td, Th } from "@/components/ui/primitives";
 import { markInvoicePaid, sendReminders } from "@/app/actions";
 import { useToast } from "@/components/shell/shell";
 import { daysUntil, inr } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableHeader, TableRow } from "@/components/ui/table";
+import { NoRows, Pager, TableSearch, usePaged } from "./table-kit";
 
 export interface DueRow {
   id: string;
+  no: string;
   member: string;
   phone: string;
   description: string;
@@ -18,59 +22,65 @@ export interface DueRow {
   status: "due" | "overdue";
 }
 
-export function DuesTable({ rows, now }: { rows: DueRow[]; now: number }) {
+export function DuesTable({ rows, now, total }: { rows: DueRow[]; now: number; total?: number }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   const toast = useToast();
+  const t = usePaged(rows, (r) => `${r.member} ${r.phone} ${r.no} ${r.description}`);
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4 md:px-6">
-        <div>
-          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-fg">Dues & collections</h2>
-          <p className="text-[13px] text-muted">{rows.length} unpaid invoices · {inr(rows.reduce((a, r) => a + r.amount, 0))}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 md:px-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base font-medium">Dues & collections</h2>
+          <p className="text-sm text-muted-foreground">{(total ?? rows.length).toLocaleString("en-IN")} unpaid invoices{total && total > rows.length ? ` (oldest ${rows.length} shown)` : ""} · {inr(rows.reduce((a, r) => a + r.amount, 0))}</p>
         </div>
-        <button
-          className="btn btn-ink btn-sm"
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <TableSearch value={t.q} onChange={t.setQ} placeholder="Search member, phone, invoice" />
+        <Button
+          size="sm"
           disabled={pending || rows.length === 0}
           onClick={() =>
             start(async () => {
               const r = await sendReminders(rows.map((x) => x.id));
-              toast(`WhatsApp reminders with UPI link sent to ${r.n} members`);
+              if (!r.ok) return toast(r.error, "warn");
+              toast(`WhatsApp reminders queued for ${r.n} invoices`);
               router.refresh();
             })
           }
         >
-          <Send className="size-3.5" /> Remind all
-        </button>
+          <Send data-icon="inline-start" />
+          Remind all
+        </Button>
+        </div>
       </div>
-      <div className="max-h-[420px] overflow-auto">
-        <table className="w-full border-collapse">
-          <thead className="sticky top-0 z-[1] bg-surface">
-            <tr>
+      <div className="border-t">
+        <Table>
+          <TableHeader>
+            <TableRow>
               <Th>Member</Th>
               <Th>Invoice</Th>
               <Th>Status</Th>
               <Th className="text-right">Amount</Th>
               <Th className="text-right">Action</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {t.rows.map((r) => {
               const d = daysUntil(r.due, now);
               return (
-                <tr key={r.id} className="hover:bg-hover">
+                <TableRow key={r.id}>
                   <Td>
                     <div className="flex items-center gap-2.5">
                       <Avatar name={r.member} size={28} />
                       <div>
                         <div className="font-medium">{r.member}</div>
-                        <div className="text-[12px] text-muted">{r.phone}</div>
+                        <div className="text-xs text-muted-foreground">{r.phone}</div>
                       </div>
                     </div>
                   </Td>
                   <Td>
-                    <div className="text-fg-2">{r.description}</div>
-                    <div className="num text-[12px] text-muted">{r.id}</div>
+                    <div className="text-foreground/80">{r.description}</div>
+                    <div className="num text-xs text-muted-foreground">{r.no}</div>
                   </Td>
                   <Td>
                     <Badge tone={r.status === "overdue" ? "bad" : "warn"} dot>
@@ -79,27 +89,31 @@ export function DuesTable({ rows, now }: { rows: DueRow[]; now: number }) {
                   </Td>
                   <Td className="num text-right font-medium">{inr(r.amount)}</Td>
                   <Td className="text-right">
-                    <button
-                      className="btn btn-soft btn-sm"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={pending}
                       onClick={() =>
                         start(async () => {
-                          await markInvoicePaid(r.id);
-                          toast(`${r.id} marked paid`);
+                          const res = await markInvoicePaid(r.id);
+                          if (!res.ok) return toast(res.error, "warn");
+                          toast(`${r.no} marked paid`);
                           router.refresh();
                         })
                       }
                     >
-                      <Check className="size-3.5" /> Paid
-                    </button>
+                      <Check data-icon="inline-start" />
+                      Paid
+                    </Button>
                   </Td>
-                </tr>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
-        {rows.length === 0 && <div className="py-10 text-center text-[13.5px] text-muted">All dues collected. Nice.</div>}
+          </TableBody>
+        </Table>
+        {t.total === 0 && <NoRows q={t.q}>All dues collected. Nice.</NoRows>}
       </div>
+      <Pager page={t.page} pages={t.pages} total={t.total} shown={t.rows.length} noun="invoices" onPage={t.setPage} />
     </>
   );
 }

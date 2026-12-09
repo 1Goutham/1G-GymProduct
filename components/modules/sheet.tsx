@@ -1,47 +1,67 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { X } from "lucide-react";
+import { Sheet as UISheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Field as UIField, FieldLabel } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-/** Centered modal sheet with spring motion. */
+/** Side panel for create / edit flows (shadcn Sheet). */
 export function Sheet({ open, onClose, title, subtitle, children, wide }: { open: boolean; onClose: () => void; title: string; subtitle?: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div className="fixed inset-0 z-[70] grid place-items-end bg-black/25 backdrop-blur-[2px] sm:place-items-center sm:px-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-            initial={{ y: 40, opacity: 0.6, scale: 0.98 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 30, opacity: 0, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 460, damping: 38 }}
-            onClick={(e) => e.stopPropagation()}
-            className={`card max-h-[92dvh] w-full overflow-y-auto rounded-b-none p-6 sm:rounded-[22px] ${wide ? "sm:max-w-[640px]" : "sm:max-w-[460px]"}`}
-          >
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-fg">{title}</h2>
-                {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
-              </div>
-              <button type="button" className="btn btn-ghost !px-2" onClick={onClose} aria-label="Close">
-                <X className="size-4" />
-              </button>
-            </div>
-            {children}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <UISheet open={open} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className={cn("w-full gap-0 overflow-y-auto", wide ? "sm:max-w-xl" : "sm:max-w-md")}>
+        <SheetHeader className="border-b">
+          <SheetTitle className="text-lg">{title}</SheetTitle>
+          <SheetDescription className={cn(!subtitle && "sr-only")}>{subtitle ?? title}</SheetDescription>
+        </SheetHeader>
+        <div className="p-4">{children}</div>
+      </SheetContent>
+    </UISheet>
   );
 }
 
-export function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/** Labelled control; the label wraps the control so the two are associated. */
+export function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-[12.5px] font-medium text-muted">{label}</span>
-      {children}
-    </label>
+    <UIField className={className}>
+      <FieldLabel className="w-full flex-col items-stretch gap-2">
+        <span>{label}</span>
+        {children}
+      </FieldLabel>
+    </UIField>
+  );
+}
+
+export type Option = { value: string; label: string };
+
+/** shadcn Select with a flat or grouped option list. */
+export function SimpleSelect({ id, value, onValueChange, options, groups, placeholder, className, size, "aria-label": ariaLabel }: { id?: string; value: string; onValueChange: (v: string) => void; options?: Option[]; groups?: { label: string; options: Option[] }[]; placeholder?: string; className?: string; size?: "sm" | "default"; "aria-label"?: string }) {
+  return (
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger id={id} size={size} className={cn("w-full", className)} aria-label={ariaLabel}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options && (
+          <SelectGroup>
+            {options.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        )}
+        {groups?.map((g) => (
+          <SelectGroup key={g.label}>
+            <SelectLabel>{g.label}</SelectLabel>
+            {g.options.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

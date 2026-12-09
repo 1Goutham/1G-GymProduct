@@ -1,0 +1,28 @@
+[project]
+name = "aathlytx-api"
+version = "0.1.0"
+description = "AATHLYTX gym CRM + ERP API (FastAPI + MySQL)"
+requires-python = ">=3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "bcrypt>=5.1.0",
+    "cryptography>=51.0.1",
+    "fastapi>=0.165.2",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "pymysql>=1.2.4",
+    "python-multipart>=0.0.34",
+    "sqlalchemy>=2",
+    "uvicorn>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

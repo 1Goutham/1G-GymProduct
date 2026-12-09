@@ -1,0 +1,32 @@
+# Local MySQL for development:  docker compose up -d
+services:
+  mysql:
+    mem_limit: 512m
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: aathlytx
+      MYSQL_USER: aathlytx
+      MYSQL_PASSWORD: aathlytx
+      MYSQL_ROOT_PASSWORD: root
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+      - --max-allowed-packet=64M   # member photos travel as MEDIUMBLOB
+      # Sized for one gym (a few GB of data at most) rather than MySQL's general-purpose defaults.
+      - --performance-schema=OFF   # biggest single memory saving; re-enable when profiling
+      - --innodb-buffer-pool-size=256M   # whole working set (members, subs, recent punches) stays hot
+      - --max-connections=40       # API pool is 5+5 per worker
+      - --binlog-expire-logs-seconds=604800   # keep 7 days of binlog for point-in-time recovery
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uaathlytx", "-paathlytx"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  mysql-data:
