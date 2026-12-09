@@ -9,14 +9,42 @@ import { cn } from "@/lib/utils";
 export const BRAND_GOLD = "#d8ad51";
 export const GYM = { name: "Man of Steel", branch: "Coimbatore" } as const;
 
-/** The flexing-figure emblem cut from the gym logo, on its own black tile. */
+/* The Man of Steel symbol: a barbell bent into an M (masters and build script in design/logo/). */
+const BAR = "M46 163h26V49l56 76 56-76v114h26";
+const PLATES = [
+  [14, 119, 24, 88, 8],
+  [40, 135, 15, 56, 5],
+  [218, 119, 24, 88, 8],
+  [201, 135, 15, 56, 5],
+] as const;
+
+/** The bent-bar symbol in gold on a black tile — the gym's app icon. */
 export function GymEmblem({ size = 32, className }: { size?: number; className?: string }) {
-  return <Image src="/brand/emblem.png" alt="" width={size} height={size} className={cn("shrink-0 rounded-md bg-black object-cover", className)} priority />;
+  return (
+    <svg viewBox="0 0 256 256" width={size} height={size} aria-hidden className={cn("shrink-0 rounded-md bg-[#090909]", className)}>
+      <g fill={BRAND_GOLD} transform="translate(25.6 18) scale(0.8)">
+        <path d={BAR} fill="none" stroke={BRAND_GOLD} strokeWidth={24} strokeLinejoin="round" />
+        {PLATES.map(([x, y, w, h, r]) => (
+          <rect key={x} x={x} y={y} width={w} height={h} rx={r} />
+        ))}
+      </g>
+    </svg>
+  );
 }
 
-/** The full Man of Steel logo (figure, wordmark and barbell). */
+/** The full Man of Steel logo: symbol over the lettering, gold on black. */
 export function GymLogo({ width = 480, className }: { width?: number; className?: string }) {
-  return <Image src="/brand/man-of-steel.jpg" alt="Man of Steel" width={width} height={Math.round((width * 9) / 16)} className={cn("h-auto rounded-lg bg-black", className)} priority />;
+  return (
+    <Image
+      src="/brand/man-of-steel-stacked-gold-on-black.svg"
+      alt="Man of Steel Gym, Coimbatore"
+      width={width}
+      height={Math.round((width * 583.1) / 995.8)}
+      unoptimized
+      priority
+      className={cn("h-auto rounded-lg bg-[#090909]", className)}
+    />
+  );
 }
 
 const MARK = "M0 82 L41 5.5 Q50.5 -5 60 5.5 L102 82 H80.5 L57 27 L23 82 Z";
