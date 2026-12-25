@@ -1,9 +1,9 @@
-/* One mesh, 1,240 instances. Each unit is a parametric solid — box, puck,
- * capsule or sphere — so any object in the film can become any other. */
+/* One mesh, 1,240 instances. Each is a parametric rounded solid with an optional
+ * lean, so any object in the film can become any other. */
 import * as THREE from "three";
 
 export const N = 1240;
-export const STRIDE = 18; // pos3 quat4 size3 R e rgb3 emissive rough metal
+export const STRIDE = 19; // pos3 quat4 size3 R e rgb3 emissive rough metal shear
 
 function solid(kt = 6, kp = 3) {
   const corner = [], ang = [], idx = [];
@@ -29,7 +29,7 @@ function solid(kt = 6, kp = 3) {
 }
 
 const HEAD = /* glsl */ `
-attribute vec3 aAng; attribute vec3 iPos; attribute vec4 iQuat; attribute vec3 iSize; attribute vec2 iRE;
+attribute vec3 aAng; attribute vec3 iPos; attribute vec4 iQuat; attribute vec3 iSize; attribute vec2 iRE; attribute float iShear;
 vec3 qrot(vec4 q, vec3 v){ return v + 2.0*cross(q.xyz, cross(q.xyz, v) + q.w*v); }
 void unit(out vec3 P, out vec3 Nn){
   vec3 h = iSize*0.5; float R = min(iRE.x, min(h.x,h.z)); float e = min(iRE.y, min(R,h.y));
@@ -38,6 +38,7 @@ void unit(out vec3 P, out vec3 Nn){
   P.y = position.y*(h.y-e) + e*sp;
   if(aAng.z>0.5) P.xz = vec2(0.0);
   Nn = vec3(d.x*cp, sp, d.y*cp);
+  P.x += P.y*iShear; Nn = normalize(vec3(Nn.x, Nn.y - iShear*Nn.x, Nn.z));
 }`;
 
 /* `kt`/`kp`: facets per corner. The film keeps three of these and files each
@@ -54,7 +55,7 @@ export function createUnits(kt, kp) {
   const buf = new THREE.InstancedInterleavedBuffer(data, STRIDE, 1);
   buf.setUsage(THREE.DynamicDrawUsage);
   const at = (n, size, off) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, size, off));
-  at("iPos", 3, 0); at("iQuat", 4, 3); at("iSize", 3, 7); at("iRE", 2, 10); at("iCol", 3, 12); at("iMat", 3, 15);
+  at("iPos", 3, 0); at("iQuat", 4, 3); at("iSize", 3, 7); at("iRE", 2, 10); at("iCol", 3, 12); at("iMat", 3, 15); at("iShear", 1, 18);
 
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });
   mat.onBeforeCompile = (sh) => {

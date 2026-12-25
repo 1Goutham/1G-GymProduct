@@ -73,7 +73,8 @@ The demo store is in-memory and seeded deterministically (RP Fitness, Tenkasi, T
 
 ## Film
 
-`public/film/` is an interactive 3D product film (served at `/film/index.html`). 1,240 blocks rebuild
-themselves in one continuous take, from a field of keys to the logo. `scenes.js` holds each object as a
-function of time, `film.js` the timeline, camera, transitions and lighting, `units.js` the block geometry.
-Space plays, drag orbits, tap sends a wave, 1–9 jump between scenes. It loads three.js from jsDelivr.
+`public/film/` is an interactive 18-second 3D product film (served at `/film/index.html`). 1,240 black blades,
+cut to the slant of the lime stride in the logo, rebuild themselves in one continuous take: presence, identity,
+floor, equipment, growth, mark. `scenes.js` holds each object as a function of time, `film.js` the timeline,
+camera, transitions and lighting, `units.js` the blade geometry. Space plays, drag orbits, tap sends a wave,
+1-6 jump between scenes. It loads three.js from jsDelivr.
