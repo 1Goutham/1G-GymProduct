@@ -40,7 +40,7 @@ function cam(t) { // Catmull-Rom on uneven keys
 
 export function createFilm(canvas, { offline = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: offline, powerPreference: "high-performance" });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = offline ? THREE.BasicShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 400);
   const lods = [createUnits(3, 2), createUnits(6, 3), createUnits(16, 5)]; for (const l of lods) scene.add(l.mesh);
@@ -178,7 +178,7 @@ export function createFilm(canvas, { offline = false } = {}) {
     const c = cam(t), az = ((c[0] + view.az) * Math.PI) / 180, el = (clamp(c[1] + view.el, 1, 86) * Math.PI) / 180, asp = camera.aspect, dist = c[2] * Math.max(1, 1.5 / asp) * view.zoom;
     tgt.set(c[3], c[4], c[5]); camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist).add(tgt); if (camera.position.y < 0.9) camera.position.y = 0.9;
     camera.lookAt(tgt); camera.updateMatrixWorld();
-    if (lens) { R1.setFromMatrixColumn(camera.matrixWorld, 0); U1.setFromMatrixColumn(camera.matrixWorld, 1); camera.position.addScaledVector(R1, lens[0] * c[6]).addScaledVector(U1, lens[1] * c[6]); camera.lookAt(tgt); }
+    if (lens) { R1.setFromMatrixColumn(camera.matrixWorld, 0); U1.setFromMatrixColumn(camera.matrixWorld, 1); camera.position.addScaledVector(R1, lens[0] * c[6] * 0.55).addScaledVector(U1, lens[1] * c[6] * 0.55); camera.lookAt(tgt); }
     if (jx || jy) camera.setViewOffset(W, H, jx, jy, W, H); else camera.clearViewOffset(); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     const ext = clamp(dist * 0.72, 9, 46);
     const place = (l, dx, dy, dz) => { ld.set(dx, dy, dz).normalize(); l.target.position.set(tgt.x, Math.min(tgt.y, 10), tgt.z); l.position.copy(l.target.position).addScaledVector(ld, 120); const s = l.shadow.camera; s.left = s.bottom = -ext; s.right = s.top = ext; s.near = 20; s.far = 230; s.updateProjectionMatrix(); l.target.updateMatrixWorld(); };
