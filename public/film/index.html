@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AATHLYTX film</title>
+<meta name="claude:search" content="Interactive 3D product film for AATHLYTX, a gym operating system. 1,240 blocks rebuild themselves in one continuous take: keys, a face terminal, a live gym floor, a trainer dial, a treadmill, conveyor belts, stacked plates, an orb and the logo. Viewers press play, drag to orbit, push the blocks with the pointer, tap for shockwaves and scrub the timeline.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#e4e4e0}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:0}canvas.drag{cursor:grabbing}
+#deck{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(680px,calc(100% - 24px));display:flex;gap:8px;align-items:center;padding:8px;border-radius:20px;background:#efefeb;box-shadow:0 0 0 1px #0001,0 1px 0 #fff inset,0 -2px 0 #0000001a inset,0 18px 40px -14px #0008;transition:opacity .5s,translate .5s cubic-bezier(.16,1,.3,1)}
+#deck.off{opacity:0;translate:0 24px}
+#deck button{flex:none;width:44px;height:44px;border:0;border-radius:13px;background:#fafaf8;color:#121314;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 1px #0000001a,0 3px 0 #c6c6c0,0 5px 8px #0002;transition:translate .08s,box-shadow .08s}
+#deck button:active{translate:0 3px;box-shadow:0 0 0 1px #0000001a,0 0 0 #c6c6c0}
+#deck #play{background:#9be22d;box-shadow:0 0 0 1px #0000001a,0 3px 0 #6da512,0 5px 8px #0002;border-radius:50%}#deck #play:active{box-shadow:0 0 0 1px #0000001a}
+#deck svg{width:18px;height:18px;fill:currentColor}
+#deck :focus-visible{outline:2px solid #ff4f14;outline-offset:3px}
+#strip{flex:1;min-width:0;height:44px;border-radius:13px;background:#121314;cursor:ew-resize;touch-action:none;display:block;position:static}
+#err{position:fixed;inset:0;display:none;place-items:center;font:16px Inter,system-ui,sans-serif;color:#121314;padding:24px;text-align:center}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="AATHLYTX product film. Drag to orbit, tap to send a wave, space to play."></canvas>
+<div id="deck">
+  <button id="play" aria-label="Play"><svg viewBox="0 0 18 18"><path id="ico" d="M5 2.5v13l11-6.5z"/></svg></button>
+  <canvas id="strip" tabindex="0" role="slider" aria-label="Timeline" aria-valuemin="0" aria-valuemax="64" aria-valuenow="0"></canvas>
+  <button id="snd" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 18 18"><path d="M2 6.5h3L9 3v12l-4-3.500H2z"/><path id="wav" d="M11.500 6a4 4 0 0 1 0 6M13.500 3.800a7 7 0 0 1 0 10.400" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg></button>
+</div>
+<div id="err">This film needs WebGL 2 and a connection to load its 3D library.</div>
+<audio id="score" src="film.mp3" preload="auto"></audio>
+<script type="module">
+const $ = (id) => document.getElementById(id), fail = () => { $("err").style.display = "grid"; $("deck").style.display = "none"; };
+let mod; try { mod = await import("./film.js"); } catch (e) { console.error(e); fail(); }
+if (mod) {
+  const { createFilm, DURATION, SCENES } = mod, view = $("view"), score = $("score"), strip = $("strip"), deck = $("deck");
+  let film; try { film = createFilm(view); } catch (e) { console.error(e); fail(); throw e; }
+  const { Vector2, Vector3, Raycaster, Plane } = await import("three");
+  let t = 0, playing = false, started = false, last = performance.now(), idle = 0, dpr = Math.min(devicePixelRatio || 1, 1.75), slow = 0, fast = 0;
+  const size = () => film.resize(innerWidth, innerHeight, dpr); size(); addEventListener("resize", size);
+
+  const seek = (x) => { t = Math.max(0, Math.min(DURATION, x)); try { score.currentTime = Math.min(t, 63.9); } catch {} };
+  const ui = () => { $("ico").setAttribute("d", playing ? "M4 3h3.500v12H4zM10.500 3H14v12h-3.500z" : "M5 2.500v13l11-6.500z"); $("play").setAttribute("aria-label", playing ? "Pause" : "Play"); };
+  const play = (on) => { if (on && t >= DURATION - 0.05) seek(0); playing = on; if (on) { started = true; seek(t); score.play().catch(() => {}); } else score.pause(); ui(); };
+  $("play").onclick = () => play(!playing);
+  $("snd").onclick = () => { score.muted = !score.muted; $("wav").style.display = score.muted ? "none" : ""; $("snd").setAttribute("aria-pressed", score.muted); };
+
+  /* timeline strip */
+  const sx = strip.getContext("2d");
+  const drawStrip = () => {
+    const w = strip.clientWidth, h = strip.clientHeight, d = devicePixelRatio || 1; if (strip.width !== Math.round(w * d)) { strip.width = Math.round(w * d); strip.height = Math.round(h * d); }
+    sx.setTransform(d, 0, 0, d, 0, 0); sx.clearRect(0, 0, w, h); const n = Math.floor((w - 24) / 5), x0 = (w - (n - 1) * 5) / 2;
+    for (let i = 0; i < n; i++) { const s = (i / (n - 1)) * DURATION, near = Math.exp(-(((s - t) / 1.6) ** 2)), mark = SCENES.some((c) => Math.abs(c.at - s) < DURATION / n / 2), l = 5 + near * 15 + (mark ? 6 : 0);
+      sx.fillStyle = s <= t ? "#9be22d" : mark ? "#ff4f14" : "#6a6b6e"; sx.beginPath(); sx.roundRect(x0 + i * 5 - 1, h / 2 - l / 2, 2, l, 1); sx.fill(); }
+    strip.setAttribute("aria-valuenow", Math.round(t));
+  };
+  let scrub = false, resume = false; const at = (e) => { const r = strip.getBoundingClientRect(); seek(((e.clientX - r.left - 12) / (r.width - 24)) * DURATION); };
+  strip.onpointerdown = (e) => { strip.setPointerCapture(e.pointerId); scrub = true; started = true; resume = playing; score.pause(); at(e); };
+  strip.onpointermove = (e) => scrub && at(e); strip.onpointerup = strip.onpointercancel = () => { if (!scrub) return; scrub = false; if (resume) play(true); };
+
+  /* the hand: hover pushes, tap sends a wave, drag orbits, wheel zooms */
+  const ray = new Raycaster(), m = new Vector2(), pl = new Plane(), nrm = new Vector3(), hit = new Vector3(); let down = null, vaz = 0, vel = 0;
+  const aim = (e) => { m.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); ray.setFromCamera(m, film.camera); film.field.o.copy(ray.ray.origin); film.field.d.copy(ray.ray.direction); film.field.rad = film.camera.position.distanceTo(film.target) * 0.05; };
+  view.onpointermove = (e) => { idle = 0; aim(e); film.field.on = e.pointerType === "mouse" && !down?.moved; if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.hypot(e.clientX - down.x0, e.clientY - down.y0) > 6) { down.moved = true; view.classList.add("drag"); } if (down.moved) { vaz = -dx * 0.32; vel = dy * 0.22; film.view.az += vaz; film.view.el += vel; film.field.on = false; } down.x = e.clientX; down.y = e.clientY; } };
+  view.onpointerdown = (e) => { idle = 0; view.setPointerCapture(e.pointerId); down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false }; };
+  view.onpointerup = view.onpointercancel = (e) => { view.classList.remove("drag"); if (down && !down.moved && e.type === "pointerup") { if (!started) play(true); aim(e); film.camera.getWorldDirection(nrm); if (ray.ray.intersectPlane(pl.setFromNormalAndCoplanarPoint(nrm, film.target), hit)) film.field.shocks.push({ p: hit.clone(), age: 0 }); } down = null; };
+  view.onpointerleave = () => (film.field.on = false);
+  view.addEventListener("wheel", (e) => { e.preventDefault(); film.view.zoom = Math.max(0.55, Math.min(1.7, film.view.zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+  view.ondblclick = () => (film.view.zoom = 1);
+  addEventListener("keydown", (e) => { idle = 0; const k = e.key; const cur = SCENES.findLastIndex((s) => s.at <= t + 0.01);
+    if (k === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); play(!playing); } else if (k === "ArrowRight") { started = true; seek(SCENES[cur + 1]?.at ?? DURATION); } else if (k === "ArrowLeft") seek(t - SCENES[cur].at > 1 ? SCENES[cur].at : SCENES[Math.max(0, cur - 1)].at); else if (k >= "1" && k <= "9") { started = true; seek(SCENES[+k - 1].at); } else if (k === "m") $("snd").click(); });
+  addEventListener("pointermove", () => (idle = 0));
+
+  const frame = (now) => {
+    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; idle += dt;
+    if (playing) { t += dt; if (!score.paused && score.readyState > 2) { const e = score.currentTime - t; t += Math.abs(e) > 0.25 ? e : e * 0.08; } if (t >= DURATION) { t = DURATION; playing = false; ui(); } }
+    for (const s of film.field.shocks) s.age += dt; film.field.shocks = film.field.shocks.filter((s) => s.age < 3);
+    if (!down) { film.view.az += vaz; film.view.el += vel; vaz *= 0.9; vel *= 0.9; if (playing) { const k = Math.exp(-dt * 0.7); film.view.az *= k; film.view.el *= k; } }
+    film.view.az = Math.max(-170, Math.min(170, film.view.az)); film.view.el = Math.max(-50, Math.min(60, film.view.el));
+    film.draw(t, dt); drawStrip(); deck.classList.toggle("off", playing && idle > 2.2 && !scrub && !deck.matches(":focus-within"));
+    /* hold frame rate by trading resolution */
+    if (!document.hidden && raw < 0.5) { slow = raw > 0.026 ? slow + 1 : Math.max(0, slow - 1); if (slow > 24 && dpr > 0.6) { dpr = Math.max(0.6, dpr * 0.8); slow = 0; size(); } }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame); window.film = film;
+}
+</script>
+</body>
+</html>

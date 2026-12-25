@@ -70,3 +70,10 @@ Scripts: `npm run dev`, `npm run build`, `npm start`, `npm run typecheck`.
 - `components/illustrations`: a matching set of minimal line illustrations.
 
 The demo store is in-memory and seeded deterministically (RP Fitness, Tenkasi, Tamil Nadu, IST). Persistence sits behind `lib/store.ts`, so swapping in Postgres or Supabase doesn't touch any screen.
+
+## Film
+
+`public/film/` is an interactive 3D product film (served at `/film/index.html`). 1,240 blocks rebuild
+themselves in one continuous take, from a field of keys to the logo. `scenes.js` holds each object as a
+function of time, `film.js` the timeline, camera, transitions and lighting, `units.js` the block geometry.
+Space plays, drag orbits, tap sends a wave, 1–9 jump between scenes. It loads three.js from jsDelivr.
